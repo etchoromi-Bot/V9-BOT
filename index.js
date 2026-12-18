@@ -1,51 +1,55 @@
-// V9-BOT - Bot WhatsApp Réel
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const pino = require('pino');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require("@whiskeysockets/baileys");
+const pino = require("pino");
+const fs = require("fs");
 
 async function startBot() {
-    const { state, saveCreds } = await useMultiFileAuthState('session');
-    const sock = makeWASocket({
-        logger: pino({ level: 'silent' }),
-        auth: state,
-        printQRInTerminal: false,
-        browser: ['V9-BOT', 'Chrome', '1.0.0']
-    });
+  const { state, saveCreds } = await useMultiFileAuthState("auth");
+  const { version } = await fetchLatestBaileysVersion();
 
-    sock.ev.on('creds.update', saveCreds);
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    logger: pino({ level: "silent" }),
+    printQRInTerminal: false,
+    browser: ["V9-BOT", "Chrome", "1.0.0"]
+  });
 
-    sock.ev.on('connection.update', async (update) => {
-        const { connection, lastDisconnect } = update;
-        if (connection === 'close') {
-            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            if (shouldReconnect) startBot();
-        } else if (connection === 'open') {
-            console.log('V9-BOT connecté !');
-        }
-    });
+  sock.ev.on("creds.update", saveCreds);
 
-    // Demande du code de pairage
-    if (!sock.authState.creds.registered) {
-        const num = '22900000000'; // <-- Mets ton numéro ici sans +
-        const code = await sock.requestPairingCode(num);
-        console.log('CODE PAIRAGE V9 :', code);
+  // Demande le code de pairing si pas encore connecté
+  if (!sock.authState.creds.registered) {
+    setTimeout(async () => {
+      try {
+        const code = await sock.requestPairingCode("22996195016");
+        console.log("=== TON CODE DE PAIRING ===");
+        console.log(code);
+        console.log("Va dans WhatsApp > Appareils liés > Lier avec un numéro > entre ce code");
+      } catch (e) {
+        console.log("Erreur pairing:", e.message);
+      }
+    }, 3000);
+  }
+
+  sock.ev.on("connection.update", (update) => {
+    const { connection, lastDisconnect } = update;
+    if (connection === "close") {
+      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      console.log("Connexion fermée, reconnexion:", shouldReconnect);
+      if (shouldReconnect) startBot();
+    } else if (connection === "open") {
+      console.log("✅ V9-BOT CONNECTÉ !");
     }
+  });
 
-    sock.ev.on('messages.upsert', async ({ messages }) => {
-        const msg = messages[0];
-        if (!msg.message || msg.key.fromMe) return;
-        const from = msg.key.remoteJid;
-        const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-
-        if (text === '.menu' || text === '.ping') {
-            await sock.sendMessage(from, { text: '🤖 *V9-BOT en ligne !*\n\nTape .menu pour voir les commandes.' });
-        }
-        if (text === '.menu') {
-            await sock.sendMessage(from, { text: '*MENU V9-BOT*\n\n.menu - Voir le menu\n.ping - Tester le bot\n.info - Infos du bot' });
-        }
-        if (text === '.info') {
-            await sock.sendMessage(from, { text: '🤖 V9-BOT - Version Réelle\nCréé par Etchoromi' });
-        }
-    });
+  sock.ev.on("messages.upsert", async ({ messages }) => {
+    const msg = messages[0];
+    if (!msg.message || msg.key.fromMe) return;
+    const from = msg.key.remoteJid;
+    const text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+    if (text.toLowerCase() === ".ping") {
+      await sock.sendMessage(from, { text: "🏓 Pong ! V9-BOT en ligne ✅" });
+    }
+  });
 }
 
 startBot();
