@@ -1,0 +1,13 @@
+{
+  "name": "v9-bot",
+  "version": "9.0.0",
+  "description": "V9-BOT - Bot WhatsApp Reel",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "latest",
+    "pino": "latest"
+  }
+}
